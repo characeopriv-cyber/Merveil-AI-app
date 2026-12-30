@@ -10,7 +10,7 @@
 </style>
 </head>
 <body><main>
-<a href="/admin">Merveil Admin</a>
+<a href="/#/merveil-admin-x9k2">Sign in to Merveil Admin</a>
 <div class="label">Administrator · External API</div>
 <h1>Trust connection test</h1>
 <p class="muted">Test Merveil's server-side connection to Cyclothone. Only a signed-in super administrator can submit the fixed public website check.</p>
@@ -32,7 +32,7 @@ const messages = { KEY_NOT_CONFIGURED:"API key not available in this deployment.
 async function status() {
   try {
     const response = await fetch(endpoint,{credentials:"same-origin",cache:"no-store",headers:{Accept:"application/json"}});
-    if(response.status===401||response.status===403){credential.textContent="Sign in as a Merveil super administrator on this origin.";return;}
+    if(response.status===401||response.status===403){credential.textContent="Sign in using the administrator link above, then return here.";return;}
     const data=await response.json();
     if(!response.ok||data.ok!==true){credential.textContent="Status unavailable.";return;}
     credential.textContent=data.configured===true?"Configured on server (not yet authenticated)":"Not configured in this deployment";
