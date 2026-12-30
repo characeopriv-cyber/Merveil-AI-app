@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "node --input-type=module -e 'import { runTrustProbe, trustProbeConfigured } from \"./lib/externalTrustProbe.js\"; if(process.env.VERCEL_ENV===\"preview\" && process.env.VERCEL_GIT_COMMIT_REF===\"diagnostic/merveil-api-check\"){const start=Date.now();const configured=trustProbeConfigured();const result=await runTrustProbe({idempotencyKey:\"cc7bf242-4f20-4a39-b70d-fc15a2e7286f\"});console.log(\"MERVEIL_API_DIAGNOSTIC \"+JSON.stringify({configured,code:result.body.code,upstreamStatus:result.body.upstreamStatus??null,elapsedMs:Date.now()-start,evidenceVerified:false}));}else{console.log(\"MERVEIL_API_DIAGNOSTIC skipped_non_diagnostic_preview\");}' && vite build",
     "preview": "vite preview"
   },
   "dependencies": {
