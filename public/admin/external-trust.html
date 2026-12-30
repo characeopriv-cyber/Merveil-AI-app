@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Merveil | External trust connection</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f3ef;color:#242624;font:16px/1.6 system-ui,sans-serif}main{max-width:760px;margin:0 auto;padding:42px 20px}a{color:#34483f}h1{font-size:clamp(28px,5vw,42px);line-height:1.15;letter-spacing:-.035em;margin:22px 0 12px}.label{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:#666}section{background:#fff;border:1px solid #dedfd9;border-radius:16px;padding:24px;margin:20px 0}button{background:#213d32;color:white;border:0;border-radius:9px;padding:12px 18px;font:inherit;font-weight:600;cursor:pointer}button:disabled{opacity:.5;cursor:not-allowed}button:focus-visible,a:focus-visible{outline:3px solid #886c40;outline-offset:4px}p{margin:8px 0 18px}.muted{color:#555}dl{display:grid;grid-template-columns:minmax(90px,1fr) 2fr;gap:8px}dd{margin:0;overflow-wrap:anywhere}#result{white-space:pre-wrap;overflow-wrap:anywhere}small{display:block;color:#555}
+</style>
+</head>
+<body><main>
+<a href="/admin">Merveil Admin</a>
+<div class="label">Administrator · External API</div>
+<h1>Trust connection test</h1>
+<p class="muted">Test Merveil's server-side connection to Cyclothone. Only a signed-in super administrator can submit the fixed public website check.</p>
+<section>
+<div class="label">Connection</div>
+<dl><dt>Target</dt><dd>www.junction.technology</dd><dt>Credential</dt><dd id="credential" role="status">Checking…</dd></dl>
+<button id="run" type="button" disabled>Submit one test request</button>
+<p><small>This can consume an API credit. No customer records are submitted. An accepted request is not a verified security finding.</small></p>
+</section>
+<section><div class="label">Request result</div><p id="result" role="status" aria-live="polite">No request submitted.</p></section>
+</main>
+<script type="module">
+const endpoint = "/api/console?action=external-trust";
+const credential = document.getElementById("credential");
+const run = document.getElementById("run");
+const result = document.getElementById("result");
+let requestId = null;
+const messages = { KEY_NOT_CONFIGURED:"API key not available in this deployment.", UPSTREAM_REJECTED:"Cyclothone rejected the request.", UPSTREAM_TIMEOUT:"Request timed out. Acceptance is unknown; retry uses the same request ID.", UPSTREAM_UNREACHABLE:"Connection failed. Acceptance is unknown; retry uses the same request ID.", HTTP_ACCEPTED:"HTTP request accepted. Evidence has not been verified.", FORBIDDEN:"Super administrator access required.", ORIGIN_DENIED:"Origin denied.", INVALID_REQUEST_ID:"Invalid request identifier." };
+async function status() {
+  try {
+    const response = await fetch(endpoint,{credentials:"same-origin",cache:"no-store",headers:{Accept:"application/json"}});
+    if(response.status===401||response.status===403){credential.textContent="Sign in as a Merveil super administrator on this origin.";return;}
+    const data=await response.json();
+    if(!response.ok||data.ok!==true){credential.textContent="Status unavailable.";return;}
+    credential.textContent=data.configured===true?"Configured on server (not yet authenticated)":"Not configured in this deployment";
+    run.disabled=data.configured!==true;
+  } catch {credential.textContent="Status unavailable.";}
+}
+run.addEventListener("click",async()=>{
+  if(!requestId)requestId=crypto.randomUUID();
+  run.disabled=true;
+  result.textContent="Submitting request…";
+  try {
+    const response=await fetch(endpoint,{method:"POST",credentials:"same-origin",cache:"no-store",headers:{Accept:"application/json","X-Merveil-Request-Id":requestId}});
+    const data=await response.json();
+    const accepted=response.ok&&data.ok===true&&data.code==="HTTP_ACCEPTED";
+    result.textContent=(messages[data.code]||"Request failed.")+"\nHTTP: "+(data.upstreamStatus??response.status)+"\nRequest ID: "+requestId;
+    if(accepted){run.textContent="Request accepted";return;}
+    run.textContent="Retry same request";
+    if(response.status===401||response.status===403)return;
+  } catch {result.textContent="Connection interrupted. Acceptance is unknown.\nRequest ID: "+requestId;run.textContent="Retry same request";}
+  run.disabled=false;
+});
+status();
+</script>
+</body></html>
