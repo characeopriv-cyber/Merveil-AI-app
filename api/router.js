@@ -5219,7 +5219,25 @@ return sendJson(res, 404, { error: "Unknown groups action." });
       const svc = adminClient();
       const action = req.query.action;
 
-      
+      // Explicit super-admin-only Merveil external API test. No automatic runs.
+      if (action === "external-trust") {
+        res.setHeader("Cache-Control", "no-store");
+        if (ctx.role !== "super_admin") return sendJson(res, 403, { ok: false, code: "FORBIDDEN" });
+        const { trustedOperatorOrigin, trustProbeConfigured, runTrustProbe } = await import("../lib/externalTrustProbe.js");
+        if (method === "GET") return sendJson(res, 200, { ok: true, configured: trustProbeConfigured(), target: "www.junction.technology" });
+        if (method !== "POST") {
+          res.setHeader("Allow", "GET, POST");
+          return sendJson(res, 405, { ok: false, code: "METHOD_NOT_ALLOWED" });
+        }
+        if (!trustedOperatorOrigin(req.headers.origin)) return sendJson(res, 403, { ok: false, code: "ORIGIN_DENIED" });
+        const result = await runTrustProbe({ idempotencyKey: req.headers["x-merveil-request-id"] });
+        await writeAdminAudit(ctx.admin.id, "external_trust_probe", {
+          targetType: "website", targetId: "www.junction.technology",
+          details: { code: result.body.code, upstreamStatus: result.body.upstreamStatus ?? null, idempotencyKey: result.body.idempotencyKey ?? null }
+        });
+        return sendJson(res, result.status, result.body);
+      }
+
       // Admin AI assist — ops/moderation helper (admin session, no citizen AI limits)
       if (action === "assistant" && method === "POST") {
         if (!hasPermission(ctx, "analytics.read") && ctx.role !== "super_admin") {
